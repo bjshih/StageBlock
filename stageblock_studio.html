@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StageBlock — 3D 劇場走位、場館建模與劇本編排排練室</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+    background: #0b0e14;
+    color: #e6edf3;
+    overflow: hidden;
+    user-select: none;
+  }
+  #canvas-container { width: 100vw; height: 100vh; display: block; }
+  .panel {
+    position: fixed;
+    background: rgba(15, 19, 28, 0.90);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+    z-index: 10;
+  }
+  #top-left { top: 14px; left: 14px; max-width: 365px; }
+  #top-left h1 { font-size: 15px; font-weight: 700; color: #fff; }
+  #top-left .sub { font-size: 11.5px; color: #94a3b8; margin-top: 3px; line-height: 1.45; }
+  .wizard-bar { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+
+  #right-panel {
+    top: 14px; right: 14px; width: 276px; max-height: calc(100vh - 150px); overflow-y: auto;
+  }
+  .sec-title {
+    font-size: 11px; font-weight: 700; color: #8b98ab; letter-spacing: 0.05em;
+    margin: 10px 0 6px; text-transform: uppercase;
+  }
+  .sec-title:first-child { margin-top: 0; }
+
+  select, input[type="text"], input[type="number"], textarea {
+    width: 100%; background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+    border-radius: 6px; padding: 6px 8px; font-size: 12px;
+  }
+  select { cursor: pointer; }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button {
+    background: rgba(255, 255, 255, 0.08); color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px;
+    padding: 6px 8px; font-size: 12px; cursor: pointer; transition: all 0.15s;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.18); }
+  button.primary { background: #2563eb; border-color: #60a5fa; color: #fff; font-weight: 600; }
+  button.primary:hover { background: #1d4ed8; }
+  button.accent { background: #7c3aed; border-color: #a78bfa; color: #fff; font-weight: 600; }
+  button.accent:hover { background: #6d28d9; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 2px; font-size: 12px; cursor: pointer;
+  }
+  .toggle-row input { accent-color: #3b82f6; width: 14px; height: 14px; }
+
+  .actor-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .actor-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; padding: 3px 7px; border-radius: 99px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+  }
+  .actor-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  #bottom-bar {
+    bottom: 14px; left: 14px; right: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .cue-info { flex: 1; min-width: 0; }
+  .cue-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+  .badge {
+    background: rgba(225, 29, 72, 0.25); color: #fda4af; border: 1px solid rgba(225, 29, 72, 0.4);
+    padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;
+  }
+  .song-badge {
+    background: rgba(59, 130, 246, 0.2); color: #93c5fd;
+    padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;
+  }
+  #cue-note { font-size: 12.5px; color: #e2e8f0; line-height: 1.45; }
+  .player-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .player-btns button { padding: 8px 12px; font-size: 12.5px; }
+
+  /* Modal Wizards */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(5, 8, 14, 0.78);
+    backdrop-filter: blur(6px); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: #111827; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px; width: 100%; max-width: 680px; max-height: 88vh;
+    overflow-y: auto; padding: 18px 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.65);
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .modal-head h2 { font-size: 16px; color: #fff; }
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+  .field-item label { display: block; font-size: 11.5px; color: #94a3b8; margin-bottom: 3px; }
+  .hint-box {
+    background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 8px; padding: 9px 12px; font-size: 12px; color: #bfdbfe;
+    line-height: 1.5; margin-bottom: 10px;
+  }
+  .preview-box {
+    background: #0b0f19; border: 1px solid #1e293b; border-radius: 8px;
+    padding: 10px; font-size: 12px; color: #cbd5e1; max-height: 180px; overflow-y: auto;
+    margin-top: 8px; line-height: 1.5;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-container"></div>
+
+<div id="top-left" class="panel">
+  <h1 id="project-title">StageBlock 3D 劇場走位排練室</h1>
+  <div class="sub" id="venue-subtitle">
+    場館：屏東藝術館（鏡框 11.9m × 6.5m，深 9.2m）｜1m = 1 單位
+  </div>
+  <div class="wizard-bar">
+    <button id="btn-open-script-wizard" class="accent">📜 匯入劇本自動編排 Cue</button>
+    <button id="btn-open-venue-wizard" class="primary">🏛️ 場館切換 / 建館精靈</button>
+  </div>
+</div>
+
+<div id="right-panel" class="panel">
+  <div class="sec-title">場次選擇 Scene / Cue</div>
+  <select id="scene-select"></select>
+
+  <div class="sec-title">排練視角 Camera</div>
+  <div class="btn-grid">
+    <button data-cam="director">導演席 (控台區)</button>
+    <button data-cam="top">俯視走位圖</button>
+    <button data-cam="front">舞台正視</button>
+    <button data-cam="iso">等角透視</button>
+    <button data-cam="sr">右側台 (SR)</button>
+    <button data-cam="sl">左側台 (SL)</button>
+  </div>
+
+  <div class="sec-title">輔助圖層 Layers</div>
+  <label class="toggle-row"><span>舞台九宮格與區域標示</span><input type="checkbox" id="chk-zones" checked></label>
+  <label class="toggle-row"><span>走位移動路徑箭頭</span><input type="checkbox" id="chk-paths" checked></label>
+  <label class="toggle-row"><span>吊桿系統</span><input type="checkbox" id="chk-battens" checked></label>
+  <label class="toggle-row"><span>半透明場館外牆</span><input type="checkbox" id="chk-walls" checked></label>
+  <label class="toggle-row"><span>顯示燈光光錐 (Cones)</span><input type="checkbox" id="chk-cones" checked></label>
+
+  <div class="sec-title">本場登場角色 Actors</div>
+  <div class="actor-list" id="active-actors"></div>
+
+  <div id="edit-box" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.12);">
+    <div class="sec-title" style="color:#38bdf8;">已選取角色：<span id="sel-name"></span></div>
+    <div style="font-size:11.5px; color:#94a3b8; margin-bottom:6px;" id="sel-coord">點擊舞台地板即可移動位置</div>
+    <div style="font-size:11.5px; color:#cbd5e1; margin-bottom:4px;">面向角度：<span id="sel-facing-val">0°</span></div>
+    <input type="range" id="sel-facing" min="-180" max="180" step="5" value="0" style="width:100%; accent-color:#38bdf8; margin-bottom:6px;">
+    <div class="btn-grid" style="margin-bottom:6px;">
+      <button data-face="0">面向觀眾 0°</button>
+      <button data-face="180">背對觀眾 180°</button>
+      <button data-face="90">朝向左側 90°</button>
+      <button data-face="-90">朝向右側 -90°</button>
+    </div>
+    <div class="btn-grid" style="margin-bottom:6px;">
+      <button data-pose="stand">站立</button>
+      <button data-pose="sit">坐姿</button>
+      <button data-pose="kneel">跪姿</button>
+      <button data-pose="lie">躺臥</button>
+    </div>
+    <button id="btn-deselect" style="width:100%;">取消選取 (Esc)</button>
+  </div>
+
+  <div class="sec-title">舞台陳設 Props</div>
+  <div class="actor-list" id="active-props"></div>
+  <div style="display:flex; gap:6px; margin-top:6px;">
+    <select id="prop-preset" style="flex:1;">
+      <option value="table">桌子 (1.8×0.78×0.9m)</option>
+      <option value="chair">椅子 (0.5×0.85×0.5m)</option>
+      <option value="sofa">沙發 (2.0×0.75×0.9m)</option>
+      <option value="platform">平台 (2.0×0.4×1.2m)</option>
+      <option value="flat">景片/牆 (3.0×2.8×0.15m)</option>
+      <option value="pillar">柱/樹 (0.6×2.6×0.6m)</option>
+      <option value="box">箱體 (1.0×1.0×1.0m)</option>
+    </select>
+    <button id="btn-add-prop" class="primary" style="flex-shrink:0;">➕ 新增</button>
+  </div>
+  <button id="btn-auto-props" style="width:100%; margin-top:6px;">🪄 自動依本場佈置陳設</button>
+
+  <div id="prop-edit-box" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.12);">
+    <div class="sec-title" style="color:#facc15;">已選取陳設：<span id="prop-sel-name"></span></div>
+    <div style="font-size:11.5px; color:#94a3b8; margin-bottom:6px;" id="prop-sel-coord">點擊舞台地板即可移動</div>
+    <input type="text" id="prop-name-input" placeholder="陳設名稱" style="margin-bottom:6px;">
+    <div style="font-size:11.5px; color:#cbd5e1;">旋轉：<span id="prop-rot-val">0°</span></div>
+    <input type="range" id="prop-rot" min="-180" max="180" step="5" value="0" style="width:100%; accent-color:#facc15; margin-bottom:4px;">
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; margin-bottom:6px; font-size:11px; color:#cbd5e1;">
+      <label>寬W<input type="number" id="prop-w" step="0.1" min="0.2" max="12"></label>
+      <label>高H<input type="number" id="prop-h" step="0.1" min="0.1" max="8"></label>
+      <label>深D<input type="number" id="prop-d" step="0.1" min="0.1" max="8"></label>
+    </div>
+    <div class="btn-grid">
+      <button id="btn-del-prop" style="background:rgba(220,38,38,0.28);border-color:rgba(248,113,113,0.5);color:#fecaca;">🗑️ 刪除陳設</button>
+      <button id="btn-deselect-prop">取消選取</button>
+    </div>
+  </div>
+
+  <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.12);">
+    <div class="sec-title" style="margin-top:0;">燈光氛圍 Lighting</div>
+    <div class="btn-grid" style="margin-bottom:6px;">
+      <button id="btn-mood-dark">🌙 黑燈氣氛</button>
+      <button id="btn-mood-bright">☀️ 全亮排練</button>
+    </div>
+    <div style="font-size:11.5px; color:#cbd5e1;">環境亮度：<span id="amb-val">75%</span></div>
+    <input type="range" id="amb-slider" min="0.05" max="1" step="0.05" value="0.75" style="width:100%; accent-color:#fbbf24; margin-bottom:6px;">
+    <div style="font-size:11.5px; color:#cbd5e1; margin-bottom:3px;">🔍 追蹤燈 (Follow Spot)</div>
+    <select id="follow-select" style="margin-bottom:6px;">
+      <option value="">（關閉追蹤燈）</option>
+    </select>
+    <div class="actor-list" id="active-lights"></div>
+    <div style="display:flex; gap:6px; margin-top:6px;">
+      <select id="light-mount" style="flex:1;">
+        <option value="Catwalk1">Catwalk 1 面光</option>
+        <option value="E1">E1 第一道燈桿</option>
+        <option value="E3">E3 第三道燈桿</option>
+        <option value="BoxL">2F 左包廂側光</option>
+        <option value="BoxR">2F 右包廂側光</option>
+        <option value="E5">E5 天幕洗牆</option>
+      </select>
+      <button id="btn-add-light" class="primary" style="flex-shrink:0;">💡 加燈</button>
+    </div>
+    <div id="light-edit-box" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.1);">
+      <div class="sec-title" style="color:#fbbf24; margin-top:0;">已選燈具：<span id="light-sel-name"></span></div>
+      <div style="font-size:11px; color:#94a3b8; margin-bottom:5px;" id="light-sel-coord">點擊舞台地板即可對焦</div>
+      <div style="display:flex; gap:4px; margin-bottom:6px; flex-wrap:wrap;">
+        <button data-gel="#fff4e0" style="padding:3px 6px;font-size:11px;">暖白</button>
+        <button data-gel="#93c5fd" style="padding:3px 6px;font-size:11px;">冷藍</button>
+        <button data-gel="#f472b6" style="padding:3px 6px;font-size:11px;">AI粉</button>
+        <button data-gel="#ef4444" style="padding:3px 6px;font-size:11px;">猩紅</button>
+        <button data-gel="#facc15" style="padding:3px 6px;font-size:11px;">金黃</button>
+      </div>
+      <div style="font-size:11px; color:#cbd5e1;">光斑角度：<span id="light-ang-val">26°</span></div>
+      <input type="range" id="light-ang" min="10" max="55" step="2" value="26" style="width:100%; accent-color:#fbbf24;">
+      <div style="font-size:11px; color:#cbd5e1;">亮度：<span id="light-int-val">180</span></div>
+      <input type="range" id="light-int" min="30" max="350" step="10" value="180" style="width:100%; accent-color:#fbbf24; margin-bottom:6px;">
+      <div class="btn-grid">
+        <button id="btn-del-light" style="background:rgba(220,38,38,0.28);border-color:rgba(248,113,113,0.5);color:#fecaca;">🗑️ 刪除此燈</button>
+        <button id="btn-deselect-light">取消選取</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.12);">
+    <div class="sec-title" style="margin-top:0;">背景影像投影 CYC</div>
+    <input type="file" id="bg-file-input" accept="image/*" style="display:none;">
+    <div class="btn-grid">
+      <button id="btn-import-bg" class="primary">🖼️ 匯入背景圖</button>
+      <button id="btn-clear-bg">🗑️ 清除背景圖</button>
+    </div>
+    <div id="bg-status" style="font-size:11px; color:#94a3b8; margin-top:4px;">目前：純色天幕（可拖放圖片至此）</div>
+  </div>
+
+  <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.12);">
+    <button id="btn-export" class="primary" style="width:100%;">💾 匯出更新後 blocking.json</button>
+  </div>
+</div>
+
+<div id="bottom-bar" class="panel">
+  <div class="cue-info">
+    <div class="cue-header">
+      <span class="badge" id="cue-id">S01-C1</span>
+      <strong id="cue-scene" style="font-size:13.5px;color:#fff;">第1場</strong>
+      <span class="song-badge" id="cue-song">曲目</span>
+    </div>
+    <div id="cue-note">載入劇本走位中...</div>
+  </div>
+  <div class="player-btns">
+    <button id="btn-prev">◀ 上一 Cue</button>
+    <button id="btn-play" class="primary">▶ 自動播放</button>
+    <button id="btn-next">下一 Cue ▶</button>
+  </div>
+</div>
+
+<!-- 精靈 1：匯入劇本，自動編排走位 Cue -->
+<div id="script-wizard-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>📜 劇本匯入與自動編排 Cue 精靈</h2>
+      <button id="btn-close-script-wizard">✕ 關閉</button>
+    </div>
+    <div class="hint-box">
+      貼上舞台劇劇本或匯入 <code>.txt</code> / <code>.md</code> / <code>.json</code> 檔案，系統會自動辨識：<br>
+      ① <b>場次與曲目</b>（如「第1場」「景：...」「曲：...」「謝幕」）<br>
+      ② <b>登場角色</b>（如「主角：台詞」）並自動分配不重複角色色票<br>
+      ③ <b>舞台指示關鍵字</b>（左側/右側/前舞台/上舞台、坐/跪/倒、桌/椅/沙發/床/柵欄等陳設與氣氛燈光）
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+      <input type="file" id="script-file-input" accept=".txt,.md,.json" style="display:none;">
+      <button id="btn-upload-script" class="primary">📂 選擇劇本檔 (.txt/.md/.json)</button>
+      <button id="btn-load-sample-script">✨ 載入範例劇本</button>
+    </div>
+    <input type="text" id="script-proj-name" placeholder="劇目名稱（例如：2027 春雪）" value="新劇目排練" style="margin-bottom:8px;">
+    <textarea id="script-textarea" rows="8" placeholder="在此貼上劇本內容...&#10;範例格式：&#10;第1場｜大武山下・殭屍牧場&#10;曲：序曲&#10;春雪站在舞台中心偏左詠嘆，柵欄後方有兩隻殭屍跪伏。&#10;Luigi從左側氣閘門進場，驚訝看向春雪。"></textarea>
+    <div style="display:flex; gap:8px; margin-top:10px;">
+      <button id="btn-parse-script" class="accent" style="flex:1;">🪄 自動解析並預覽 Cue</button>
+      <button id="btn-apply-script" class="primary" style="flex:1; display:none;">✅ 套用至 3D 舞台</button>
+    </div>
+    <div id="script-preview" class="preview-box" style="display:none;"></div>
+  </div>
+</div>
+
+<!-- 精靈 2：比照 StageLight 場館切換與建館精靈 -->
+<div id="venue-wizard-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>🏛️ 場館切換與技術資料建館精靈（StageLight 相容座標）</h2>
+      <button id="btn-close-venue-wizard">✕ 關閉</button>
+    </div>
+    <div class="hint-box">
+      比照 <b>StageLight</b> 三層場館架構（原點 <code>(0, 0, 0)</code> 位於鏡框線 <code>PL</code> × 中心線 <code>CL</code> 舞台地板面，<code>1 單位 = 1 公尺</code>）：<br>
+      可<b>一鍵切換內建場館</b>、<b>下載／匯入場館規格 JSON 範本</b>，或於下方輸入 6 項關鍵尺寸 <b>30 秒快速建館</b>。
+    </div>
+    <div class="sec-title" style="margin-top:0;">1. 內建場館一鍵切換</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:10px;">
+      <button data-preset-venue="pingtung_art_hall">屏東藝術館 (11.9×9.2m)</button>
+      <button data-preset-venue="pingtung_exp">屏東演藝廳實驗劇場</button>
+      <button data-preset-venue="medium_proscenium">標準中型鏡框劇場</button>
+    </div>
+
+    <div class="sec-title">2. 匯入／下載場館技術資料範本 (.json)</div>
+    <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+      <input type="file" id="venue-file-input" accept=".json" style="display:none;">
+      <button id="btn-import-venue" class="primary">📂 匯入場館規格 (.json)</button>
+      <button id="btn-dl-venue-tpl">📥 下載場館範本 (.json)</button>
+      <button id="btn-export-venue">💾 匯出目前場館 (.json)</button>
+    </div>
+
+    <div class="sec-title">3. 30 秒快速建館（依場館技術資料 PDF 填入尺寸，單位：公尺）</div>
+    <div class="field-grid">
+      <div class="field-item"><label>場館名稱</label><input type="text" id="v-name" value="屏東藝術館"></div>
+      <div class="field-item"><label>舞台類型</label>
+        <select id="v-type">
+          <option value="proscenium">鏡框式舞台 (Proscenium)</option>
+          <option value="blackbox">黑盒子實驗劇場 (Black Box)</option>
+        </select>
+      </div>
+      <div class="field-item"><label>鏡框開口寬度 (m)</label><input type="number" id="v-pw" step="0.1" value="11.9"></div>
+      <div class="field-item"><label>鏡框高度 (m)</label><input type="number" id="v-ph" step="0.1" value="6.5"></div>
+      <div class="field-item"><label>舞台深度 PL→後牆 (m)</label><input type="number" id="v-depth" step="0.1" value="9.6"></div>
+      <div class="field-item"><label>舞台總寬 含左右側台 (m)</label><input type="number" id="v-tw" step="0.1" value="29.56"></div>
+      <div class="field-item"><label>弧形前舞台凸出 Apron (m)</label><input type="number" id="v-apron" step="0.1" value="1.6"></div>
+      <div class="field-item"><label>吊具鋼棚高度 Grid (m)</label><input type="number" id="v-grid" step="0.1" value="13.7"></div>
+    </div>
+    <button id="btn-build-venue" class="accent" style="width:100%; margin-top:8px; padding:9px;">🏗️ 立即依規格重建 3D 場館</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// Built-in Venues (aligned with StageLight PL x CL coordinate system)
+const BUILTIN_VENUES = {
+  pingtung_art_hall: {
+    name: '屏東藝術館',
+    type: 'proscenium',
+    prosceniumWidth: 11.9,
+    prosceniumHeight: 6.5,
+    stageDepth: 9.6,
+    totalWidth: 29.56,
+    apronDepth: 1.6,
+    stageHeight: 0.595,
+    gridHeight: 13.7,
+    auditoriumRows: 16,
+    columns: [
+      { x: 12.28, z: -4.4, w: 0.53, h: 5.6, d: 0.73 },
+      { x: -10.68, z: -4.5, w: 0.53, h: 5.4, d: 0.73 }
+    ],
+    battensZ: [-0.38, -0.51, -1.20, -3.01, -4.53, -5.28, -6.63, -7.58, -8.46, -8.92]
+  },
+  pingtung_exp: {
+    name: '屏東演藝廳・實驗劇場',
+    type: 'blackbox',
+    prosceniumWidth: 14.0,
+    prosceniumHeight: 8.5,
+    stageDepth: 12.0,
+    totalWidth: 14.0,
+    apronDepth: 0.0,
+    stageHeight: 0.0,
+    gridHeight: 8.5,
+    auditoriumRows: 6,
+    columns: [],
+    battensZ: [-1.5, -3.5, -5.5, -7.5, -9.5, -11.0]
+  },
+  medium_proscenium: {
+    name: '標準中型鏡框劇場',
+    type: 'proscenium',
+    prosceniumWidth: 10.0,
+    prosceniumHeight: 6.0,
+    stageDepth: 8.0,
+    totalWidth: 18.0,
+    apronDepth: 1.2,
+    stageHeight: 0.6,
+    gridHeight: 12.0,
+    auditoriumRows: 12,
+    columns: [],
+    battensZ: [-0.5, -1.5, -3.0, -4.5, -6.0, -7.4]
+  }
+};
+
+let currentVenue = JSON.parse(JSON.stringify(BUILTIN_VENUES.pingtung_art_hall));
+
+let BLOCKING_DATA = {
+  project: 'StageBlock 示範劇目',
+  venue: '屏東藝術館',
+  characters: {
+    '主角A': { color: '#e11d48', height: 1.65 },
+    '主角B': { color: '#2563eb', height: 1.75 }
+  },
+  cues: [
+    {
+      id: 'S01-C01',
+      scene: '第1場｜開場獨白',
+      song: '序曲',
+      cycColor: '#1e3a5f',
+      curtains: { mainOpen: true, travelOpen: true },
+      note: '歡迎使用 StageBlock！點擊上方「📜 匯入劇本自動編排 Cue」或「🏛️ 場館切換 / 建館精靈」開始製作。',
+      props: [{ name: '長桌', x: 2.2, z: -3.5, w: 1.8, h: 0.78, d: 0.9, color: '#78350f', rotY: 0 }],
+      actors: [
+        { name: '主角A', x: -1.0, z: -2.2, facing: 15, pose: 'stand' },
+        { name: '主角B', x: 1.5, z: -2.0, facing: -75, pose: 'stand' }
+      ],
+      lighting: { ambient: 0.75, followActor: '', spots: [] }
+    }
+  ]
+};
+
+// Scene Setup
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0e14);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+camera.position.set(0, 4.8, 13.5);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 1.5, -3.5);
+
+const hemiLight = new THREE.HemisphereLight(0xfff4e6, 0x1e293b, 0.75);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xfff8ed, 0.95);
+dirLight.position.set(5, 14, 9);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(2048, 2048);
+scene.add(dirLight);
+
+const matWood = new THREE.MeshStandardMaterial({ color: 0xb6814b, roughness: 0.65 });
+const matProsc = new THREE.MeshStandardMaterial({ color: 0x7c4a28, roughness: 0.55 });
+const matCurtain = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.9, side: THREE.DoubleSide });
+const matCYC = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.8, side: THREE.DoubleSide });
+const matWall = new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.22, side: THREE.DoubleSide });
+const matCol = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
+const matSeat = new THREE.MeshStandardMaterial({ color: 0x992b1a, roughness: 0.7 });
+
+const stageGroup = new THREE.Group();
+const wallsGroup = new THREE.Group();
+const battensGroup = new THREE.Group();
+const zonesGroup = new THREE.Group();
+const propsGroup = new THREE.Group();
+const actorsGroup = new THREE.Group();
+const pathsGroup = new THREE.Group();
+const lightsGroup = new THREE.Group();
+const conesGroup = new THREE.Group();
+scene.add(stageGroup, wallsGroup, battensGroup, zonesGroup, propsGroup, actorsGroup, pathsGroup, lightsGroup, conesGroup);
+
+let floorHitTargets = [];
+let travelL = null, travelR = null, cycMesh = null;
+
+function box(parent, w, h, d, x, y, z, mat, cast = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = cast;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+function buildVenueGeometry(v) {
+  currentVenue = v;
+  [stageGroup, wallsGroup, battensGroup].forEach(g => {
+    while (g.children.length) g.remove(g.children[0]);
+  });
+  floorHitTargets = [];
+
+  const pw = v.prosceniumWidth || 11.9;
+  const ph = v.prosceniumHeight || 6.5;
+  const sd = v.stageDepth || 9.6;
+  const tw = v.totalWidth || 29.56;
+  const ap = v.apronDepth || 0;
+  const sh = v.stageHeight ?? 0.595;
+  const gh = v.gridHeight || 13.7;
+
+  // Stage Floor
+  const floorH = Math.max(0.2, sh);
+  const mainFloor = box(stageGroup, tw, floorH, sd, 0, -floorH / 2, -sd / 2, matWood, false);
+  floorHitTargets.push(mainFloor);
+
+  // Curved Apron
+  if (ap > 0.05) {
+    const shape = new THREE.Shape();
+    const hw = pw / 2;
+    shape.moveTo(-hw, 0);
+    for (let i = 0; i <= 32; i++) {
+      const x = -hw + (pw * i) / 32;
+      const z = ap * (1 - 0.45 * (x / hw) ** 2);
+      shape.lineTo(x, -z);
+    }
+    shape.lineTo(hw, 0);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: floorH, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, matWood);
+    m.position.y = -floorH;
+    m.receiveShadow = true;
+    stageGroup.add(m);
+    floorHitTargets.push(m);
+  }
+
+  // Proscenium Wall (only if proscenium type)
+  if (v.type !== 'blackbox') {
+    const wingW = Math.max(0.5, (tw - pw) / 2);
+    box(stageGroup, wingW, gh, 0.45, pw / 2 + wingW / 2, gh / 2, 0, matProsc);
+    box(stageGroup, wingW, gh, 0.45, -(pw / 2 + wingW / 2), gh / 2, 0, matProsc);
+    if (gh > ph) box(stageGroup, pw, gh - ph, 0.45, 0, ph + (gh - ph) / 2, 0, matProsc);
+  }
+
+  // Columns
+  (v.columns || []).forEach(c => {
+    box(stageGroup, c.w, c.h, c.d, c.x, c.h / 2, c.z, matCol);
+  });
+
+  // Walls
+  box(wallsGroup, tw, gh, 0.15, 0, gh / 2, -sd, matWall, false);
+  box(wallsGroup, 0.15, gh, sd, tw / 2, gh / 2, -sd / 2, matWall, false);
+  box(wallsGroup, 0.15, gh, sd, -tw / 2, gh / 2, -sd / 2, matWall, false);
+
+  // Auditorium
+  const rows = v.auditoriumRows || 12;
+  for (let r = 0; r < rows; r++) {
+    box(stageGroup, pw + 2.6 + r * 0.25, 0.78, 0.48, 0, -sh + r * 0.175 + 0.39, ap + 5.2 + r * 0.72, matSeat, false);
+  }
+
+  // CYC & Travel Curtain
+  const cycZ = -(sd - 0.65);
+  const cycW = Math.min(tw - 0.6, pw + 0.6);
+  cycMesh = box(stageGroup, cycW, ph + 0.5, 0.04, 0, (ph + 0.5) / 2, cycZ, matCYC, false);
+  const travelZ = -sd * 0.55;
+  travelL = box(stageGroup, cycW / 2, ph + 0.5, 0.05, cycW / 4, (ph + 0.5) / 2, travelZ, matCurtain);
+  travelR = box(stageGroup, cycW / 2, ph + 0.5, 0.05, -cycW / 4, (ph + 0.5) / 2, travelZ, matCurtain);
+
+  // Battens
+  (v.battensZ || [-0.5, -2.5, -4.5, -6.5, -8.5]).forEach(z => {
+    if (Math.abs(z) < sd) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, cycW + 1.4, 8), matCol);
+      m.rotation.z = Math.PI / 2;
+      m.position.set(0, ph + 0.3, z);
+      battensGroup.add(m);
+    }
+  });
+
+  document.getElementById('venue-subtitle').textContent =
+    `場館：${v.name}（${v.type === 'blackbox' ? '黑盒子' : `鏡框 ${pw}m × ${ph}m`}，深 ${sd}m，總寬 ${tw}m）`;
+}
+
+// 9-Zone Stage Grid + Labels
+function makeLabelSprite(text, bg = 'rgba(15,23,42,0.8)', fg = '#ffffff', fontSize = 34) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 72;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.roundRect(8, 8, 240, 56, 12);
+  ctx.fill();
+  ctx.font = `bold ${fontSize}px "Microsoft JhengHei", sans-serif`;
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 37);
+  const tex = new THREE.CanvasTexture(canvas);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sp.scale.set(1.6, 0.45, 1);
+  return sp;
+}
+
+{
+  const g = new THREE.GridHelper(30, 30, 0x475569, 0x1e293b);
+  g.position.set(0, 0.01, -4.8);
+  zonesGroup.add(g);
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45 });
+  [-2, 2].forEach(x => {
+    zonesGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(x, 0.02, 0), new THREE.Vector3(x, 0.02, -9)
+    ]), lineMat));
+  });
+  [-3, -6].forEach(z => {
+    zonesGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-5.95, 0.02, z), new THREE.Vector3(5.95, 0.02, z)
+    ]), lineMat));
+  });
+  [['USR', -4, -7.5], ['USC', 0, -7.5], ['USL', 4, -7.5],
+   ['CSR', -4, -4.5], ['CS', 0, -4.5],  ['CSL', 4, -4.5],
+   ['DSR', -4, -1.5], ['DSC', 0, -1.5], ['DSL', 4, -1.5]].forEach(([txt, x, z]) => {
+    const sp = makeLabelSprite(txt, 'rgba(0,0,0,0.45)', '#fde047', 30);
+    sp.position.set(x, 0.05, z);
+    sp.scale.set(1.1, 0.32, 1);
+    zonesGroup.add(sp);
+  });
+}
+
+// Actor Block Pool
+let actorMeshes = {};
+function clearAllActors() {
+  while (actorsGroup.children.length) actorsGroup.remove(actorsGroup.children[0]);
+  actorMeshes = {};
+}
+
+function createActorBlock(name, colorHex, height = 1.7) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 });
+  const body = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, height * 0.62, 14), mat);
+  torso.position.y = height * 0.35;
+  torso.castShadow = true;
+  body.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), headMat);
+  head.position.y = height * 0.78;
+  head.castShadow = true;
+  body.add(head);
+  g.add(body);
+
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.40, 24), new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.03;
+  g.add(ring);
+
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  arrow.rotation.x = Math.PI / 2;
+  arrow.position.set(0, 0.06, 0.52);
+  g.add(arrow);
+
+  const selRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.56, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
+  selRing.rotation.x = -Math.PI / 2;
+  selRing.position.y = 0.04;
+  selRing.visible = false;
+  g.add(selRing);
+
+  const label = makeLabelSprite(name, 'rgba(15,23,42,0.88)', '#ffffff', 34);
+  label.position.y = height + 0.42;
+  g.add(label);
+
+  [torso, head, ring, arrow].forEach(m => { m.userData.actorName = name; });
+  actorsGroup.add(g);
+  return { group: g, body, label, selRing, height, targetPos: new THREE.Vector3(), targetRotY: 0 };
+}
+
+function applyPose(actorObj, pose) {
+  const b = actorObj.body;
+  b.rotation.set(0, 0, 0); b.position.set(0, 0, 0); b.scale.set(1, 1, 1);
+  if (pose === 'sit') b.scale.y = 0.68;
+  else if (pose === 'kneel') b.scale.y = 0.58;
+  else if (pose === 'lie') { b.rotation.x = Math.PI / 2; b.position.set(0, 0.24, -0.6); }
+}
+
+let currentCueIdx = 0, autoPlay = false, playTimer = 0;
+
+function rebuildSceneDropdown() {
+  const sel = document.getElementById('scene-select');
+  sel.innerHTML = '';
+  BLOCKING_DATA.cues.forEach((c, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = `${c.id}｜${c.scene}`;
+    sel.appendChild(opt);
+  });
+  document.getElementById('project-title').textContent = `${BLOCKING_DATA.project || 'StageBlock'} 3D 排練室`;
+}
+
+function goToCue(idx, instant = false) {
+  const cues = BLOCKING_DATA.cues;
+  if (!cues.length) return;
+  const prevCue = cues[currentCueIdx];
+  currentCueIdx = (idx + cues.length) % cues.length;
+  const cue = cues[currentCueIdx];
+
+  document.getElementById('scene-select').value = currentCueIdx;
+  document.getElementById('cue-id').textContent = `${cue.id} (${currentCueIdx + 1}/${cues.length})`;
+  document.getElementById('cue-scene').textContent = cue.scene;
+  document.getElementById('cue-song').textContent = cue.song || '對白';
+  document.getElementById('cue-note').textContent = cue.note || '';
+
+  applyCycBackground(cue);
+  const travelOpen = cue.curtains?.travelOpen !== false;
+  const cycW = cycMesh ? cycMesh.geometry.parameters.width : 12;
+  if (travelL && travelR) {
+    travelL.position.x = travelOpen ? cycW / 2 + 2.2 : cycW / 4;
+    travelR.position.x = travelOpen ? -(cycW / 2 + 2.2) : -cycW / 4;
+  }
+
+  renderCueProps();
+  renderCueLighting();
+
+  while (pathsGroup.children.length) pathsGroup.remove(pathsGroup.children[0]);
+  const activeNames = new Set();
+  const chipsEl = document.getElementById('active-actors');
+  chipsEl.innerHTML = '';
+  const prevMap = {};
+  (prevCue?.actors || []).forEach(a => { prevMap[a.name] = a; });
+
+  (cue.actors || []).forEach(a => {
+    activeNames.add(a.name);
+    const charDef = BLOCKING_DATA.characters[a.name] || { color: '#94a3b8', height: 1.7 };
+    if (!actorMeshes[a.name]) actorMeshes[a.name] = createActorBlock(a.name, charDef.color, charDef.height);
+    const obj = actorMeshes[a.name];
+    obj.group.visible = true;
+    obj.targetPos.set(a.x, 0, a.z);
+    obj.targetRotY = THREE.MathUtils.degToRad(a.facing || 0);
+    applyPose(obj, a.pose || 'stand');
+
+    if (instant) {
+      obj.group.position.copy(obj.targetPos);
+      obj.group.rotation.y = obj.targetRotY;
+    } else if (prevMap[a.name] && (prevMap[a.name].x !== a.x || prevMap[a.name].z !== a.z)) {
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(prevMap[a.name].x, 0.04, prevMap[a.name].z),
+          new THREE.Vector3(a.x, 0.04, a.z)
+        ]),
+        new THREE.LineDashedMaterial({ color: charDef.color, dashSize: 0.25, gapSize: 0.15 })
+      );
+      line.computeLineDistances();
+      pathsGroup.add(line);
+    }
+
+    const chip = document.createElement('span');
+    chip.className = 'actor-chip';
+    chip.style.cursor = 'pointer';
+    chip.innerHTML = `<span class="actor-dot" style="background:${charDef.color}"></span>${a.name}`;
+    chip.addEventListener('click', () => selectActor(a.name));
+    chipsEl.appendChild(chip);
+  });
+
+  Object.keys(actorMeshes).forEach(name => {
+    if (!activeNames.has(name)) actorMeshes[name].group.visible = false;
+  });
+}
+
+// Camera Presets & Toggles
+const camPresets = {
+  director: [[0, 4.8, 13.5], [0, 1.5, -3.5]],
+  top: [[0, 22, -3.8], [0, 0, -3.8]],
+  front: [[0, 2.5, 8.5], [0, 2.0, -3.5]],
+  iso: [[12, 9.5, 13.5], [0, 1.8, -3.5]],
+  sr: [[-11.5, 3.0, -1.0], [0, 1.8, -4.0]],
+  sl: [[11.5, 3.0, -1.0], [0, 1.8, -4.0]],
+};
+document.querySelectorAll('[data-cam]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const [p, t] = camPresets[btn.dataset.cam];
+    camera.position.set(...p);
+    controls.target.set(...t);
+    controls.update();
+  });
+});
+
+document.getElementById('chk-zones').addEventListener('change', e => { zonesGroup.visible = e.target.checked; });
+document.getElementById('chk-paths').addEventListener('change', e => { pathsGroup.visible = e.target.checked; });
+document.getElementById('chk-battens').addEventListener('change', e => { battensGroup.visible = e.target.checked; });
+document.getElementById('chk-walls').addEventListener('change', e => { wallsGroup.visible = e.target.checked; });
+document.getElementById('chk-cones').addEventListener('change', e => { conesGroup.visible = e.target.checked; });
+
+document.getElementById('btn-prev').addEventListener('click', () => goToCue(currentCueIdx - 1));
+document.getElementById('btn-next').addEventListener('click', () => goToCue(currentCueIdx + 1));
+const btnPlay = document.getElementById('btn-play');
+btnPlay.addEventListener('click', () => {
+  autoPlay = !autoPlay;
+  btnPlay.textContent = autoPlay ? '⏸ 暫停播放' : '▶ 自動播放';
+  playTimer = 0;
+});
+document.getElementById('scene-select').addEventListener('change', e => goToCue(parseInt(e.target.value, 10)));
+
+// Lighting System
+const MOUNT_POS = {
+  Catwalk1: [0, 7.6, 7.5], Catwalk2: [0, 8.2, 13.5],
+  BoxL: [8.0, 5.5, 4.5], BoxR: [-8.0, 5.5, 4.5],
+  E1: [0, 6.5, -1.2], E3: [0, 6.5, -4.53], E5: [0, 6.5, -7.58], Follow: [0, 9.5, 16.0],
+};
+let selectedLightIdx = -1, spotObjects = [];
+const followSpot = new THREE.SpotLight(0xffffff, 0, 45, THREE.MathUtils.degToRad(14), 0.45, 1.2);
+followSpot.position.set(...MOUNT_POS.Follow);
+scene.add(followSpot, followSpot.target);
+const followCone = new THREE.Mesh(
+  new THREE.ConeGeometry(1, 1, 20, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
+);
+followCone.visible = false;
+conesGroup.add(followCone);
+
+function updateConeTransform(cone, originVec, targetVec, angleDeg) {
+  const dist = originVec.distanceTo(targetVec);
+  const radius = Math.tan(THREE.MathUtils.degToRad(angleDeg)) * dist;
+  cone.scale.set(radius, dist, radius);
+  cone.position.copy(originVec.clone().add(targetVec).multiplyScalar(0.5));
+  cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), targetVec.clone().sub(originVec).normalize());
+}
+
+function setAmbientLevel(val) {
+  const v = Math.max(0.05, Math.min(1.0, val));
+  hemiLight.intensity = 0.12 + v * 0.78;
+  dirLight.intensity = v * 1.1;
+  document.getElementById('amb-slider').value = v;
+  document.getElementById('amb-val').textContent = `${Math.round(v * 100)}%`;
+}
+
+function renderCueLighting() {
+  while (lightsGroup.children.length) lightsGroup.remove(lightsGroup.children[0]);
+  while (conesGroup.children.length) conesGroup.remove(conesGroup.children[0]);
+  conesGroup.add(followCone);
+  spotObjects = [];
+  const cue = BLOCKING_DATA.cues[currentCueIdx];
+  if (!cue.lighting) cue.lighting = { ambient: 0.75, followActor: '', spots: [] };
+  const L = cue.lighting;
+  setAmbientLevel(L.ambient ?? 0.75);
+
+  const fSel = document.getElementById('follow-select');
+  fSel.innerHTML = '<option value="">（關閉追蹤燈）</option>';
+  (cue.actors || []).forEach(a => {
+    const opt = document.createElement('option');
+    opt.value = a.name; opt.textContent = `追蹤：${a.name}`;
+    fSel.appendChild(opt);
+  });
+  fSel.value = L.followActor || '';
+
+  const chipsEl = document.getElementById('active-lights');
+  chipsEl.innerHTML = '';
+  (L.spots || []).forEach((s, idx) => {
+    const mPos = MOUNT_POS[s.mount] || MOUNT_POS.Catwalk1;
+    const spot = new THREE.SpotLight(s.color || '#fff4e0', s.intensity ?? 180, 35, THREE.MathUtils.degToRad(s.angle || 26), 0.45, 1.3);
+    spot.position.set(...mPos);
+    spot.target.position.set(s.x, 0, s.z);
+    lightsGroup.add(spot, spot.target);
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(1, 1, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: s.color || '#fff4e0', transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
+    );
+    updateConeTransform(cone, spot.position, spot.target.position, s.angle || 26);
+    conesGroup.add(cone);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.45, 24), new THREE.MeshBasicMaterial({ color: s.color || '#fbbf24', side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(s.x, 0.03, s.z);
+    ring.visible = (idx === selectedLightIdx);
+    lightsGroup.add(ring);
+    spotObjects.push({ spot, cone, ring });
+
+    const chip = document.createElement('span');
+    chip.className = 'actor-chip'; chip.style.cursor = 'pointer';
+    chip.innerHTML = `<span class="actor-dot" style="background:${s.color || '#fff4e0'}"></span>${s.mount}#${idx + 1}`;
+    chip.addEventListener('click', () => selectLight(idx));
+    chipsEl.appendChild(chip);
+  });
+}
+
+function selectLight(idx) {
+  if (idx >= 0) { selectActor(null, false); selectProp(-1); }
+  selectedLightIdx = idx;
+  spotObjects.forEach((o, i) => { o.ring.visible = (i === idx); });
+  const boxEl = document.getElementById('light-edit-box');
+  const s = BLOCKING_DATA.cues[currentCueIdx]?.lighting?.spots?.[idx];
+  if (idx < 0 || !s) { selectedLightIdx = -1; boxEl.style.display = 'none'; return; }
+  boxEl.style.display = 'block';
+  document.getElementById('light-sel-name').textContent = `${s.mount} #${idx + 1}`;
+  document.getElementById('light-sel-coord').textContent = `焦點：X=${s.x.toFixed(2)}m, Z=${s.z.toFixed(2)}m（${getZoneName(s.x, s.z)} 區）｜點擊地板對焦`;
+  document.getElementById('light-ang').value = s.angle || 26;
+  document.getElementById('light-ang-val').textContent = `${s.angle || 26}°`;
+  document.getElementById('light-int').value = s.intensity || 180;
+  document.getElementById('light-int-val').textContent = s.intensity || 180;
+}
+
+document.getElementById('btn-mood-dark').addEventListener('click', () => { BLOCKING_DATA.cues[currentCueIdx].lighting.ambient = 0.15; setAmbientLevel(0.15); });
+document.getElementById('btn-mood-bright').addEventListener('click', () => { BLOCKING_DATA.cues[currentCueIdx].lighting.ambient = 0.85; setAmbientLevel(0.85); });
+document.getElementById('amb-slider').addEventListener('input', e => { const v = parseFloat(e.target.value); BLOCKING_DATA.cues[currentCueIdx].lighting.ambient = v; setAmbientLevel(v); });
+document.getElementById('follow-select').addEventListener('change', e => { BLOCKING_DATA.cues[currentCueIdx].lighting.followActor = e.target.value; });
+document.getElementById('btn-add-light').addEventListener('click', () => {
+  const mount = document.getElementById('light-mount').value;
+  const L = BLOCKING_DATA.cues[currentCueIdx].lighting;
+  if (!L.spots) L.spots = [];
+  L.spots.push({ mount, x: 0, z: -2.5, color: '#fff4e0', intensity: 180, angle: 26 });
+  const newIdx = L.spots.length - 1;
+  renderCueLighting(); selectLight(newIdx);
+});
+document.getElementById('btn-del-light').addEventListener('click', () => {
+  if (selectedLightIdx < 0) return;
+  BLOCKING_DATA.cues[currentCueIdx].lighting.spots.splice(selectedLightIdx, 1);
+  selectedLightIdx = -1; renderCueLighting(); selectLight(-1);
+});
+document.getElementById('btn-deselect-light').addEventListener('click', () => selectLight(-1));
+document.querySelectorAll('[data-gel]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (selectedLightIdx < 0) return;
+    BLOCKING_DATA.cues[currentCueIdx].lighting.spots[selectedLightIdx].color = btn.dataset.gel;
+    const keep = selectedLightIdx; renderCueLighting(); selectLight(keep);
+  });
+});
+document.getElementById('light-ang').addEventListener('input', e => {
+  if (selectedLightIdx < 0) return;
+  const ang = parseInt(e.target.value, 10);
+  const s = BLOCKING_DATA.cues[currentCueIdx].lighting.spots[selectedLightIdx];
+  s.angle = ang;
+  const o = spotObjects[selectedLightIdx];
+  o.spot.angle = THREE.MathUtils.degToRad(ang);
+  updateConeTransform(o.cone, o.spot.position, o.spot.target.position, ang);
+  document.getElementById('light-ang-val').textContent = `${ang}°`;
+});
+document.getElementById('light-int').addEventListener('input', e => {
+  if (selectedLightIdx < 0) return;
+  const val = parseInt(e.target.value, 10);
+  BLOCKING_DATA.cues[currentCueIdx].lighting.spots[selectedLightIdx].intensity = val;
+  spotObjects[selectedLightIdx].spot.intensity = val;
+  document.getElementById('light-int-val').textContent = val;
+});
+
+// Props & Actors Selection
+let selectedActorName = null, selectedPropIdx = -1, propMeshes = [];
+const raycaster = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+
+const PROP_TEMPLATES = {
+  table: { name: '長桌', w: 1.8, h: 0.78, d: 0.9, color: '#78350f' },
+  chair: { name: '椅子', w: 0.5, h: 0.85, d: 0.5, color: '#92400e' },
+  sofa: { name: '沙發', w: 2.0, h: 0.75, d: 0.9, color: '#991b1b' },
+  platform: { name: '舞台平台', w: 2.0, h: 0.4, d: 1.2, color: '#475569' },
+  flat: { name: '景片牆', w: 3.0, h: 2.8, d: 0.15, color: '#334155' },
+  pillar: { name: '柱子/樹幹', w: 0.6, h: 2.6, d: 0.6, color: '#57534e' },
+  box: { name: '道具箱', w: 1.0, h: 1.0, d: 1.0, color: '#d97706' },
+};
+
+function autoLayoutPropsForScene(sceneTitle) {
+  if (sceneTitle.includes('牧場') || sceneTitle.includes('柵欄')) {
+    return [
+      { name: '牧場鐵柵欄', x: 0, z: -6.3, w: 8.4, h: 1.35, d: 0.2, color: '#52525b', rotY: 0 },
+      { name: '高台', x: -4.0, z: -3.8, w: 2.4, h: 0.64, d: 1.6, color: '#db2777', rotY: 0 }
+    ];
+  }
+  if (sceneTitle.includes('招待所') || sceneTitle.includes('會議')) {
+    return [
+      { name: '長桌', x: 0, z: -3.2, w: 3.4, h: 0.78, d: 1.1, color: '#78350f', rotY: 0 },
+      { name: '沙發', x: -3.2, z: -2.5, w: 1.8, h: 0.7, d: 0.9, color: '#991b1b', rotY: 25 }
+    ];
+  }
+  return [
+    { name: '舞台平台A', x: -2.2, z: -4.5, w: 2.0, h: 0.4, d: 1.2, color: '#475569', rotY: 0 },
+    { name: '舞台平台B', x: 2.2, z: -4.5, w: 2.0, h: 0.4, d: 1.2, color: '#475569', rotY: 0 }
+  ];
+}
+
+function renderCueProps() {
+  while (propsGroup.children.length) propsGroup.remove(propsGroup.children[0]);
+  propMeshes = [];
+  const props = BLOCKING_DATA.cues[currentCueIdx]?.props || [];
+  const listEl = document.getElementById('active-props');
+  listEl.innerHTML = '';
+  props.forEach((p, idx) => {
+    const g = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), new THREE.MeshStandardMaterial({ color: p.color || '#64748b', roughness: 0.68 }));
+    mesh.position.y = p.h / 2; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.userData.propIdx = idx;
+    g.add(mesh);
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(p.w + 0.04, p.h + 0.04, p.d + 0.04)),
+      new THREE.LineBasicMaterial({ color: 0xfacc15 })
+    );
+    edges.position.y = p.h / 2; edges.visible = (idx === selectedPropIdx);
+    g.add(edges);
+    const lbl = makeLabelSprite(p.name || `陳設${idx + 1}`, 'rgba(30,41,59,0.85)', '#fde047', 28);
+    lbl.position.y = p.h + 0.28; lbl.scale.set(1.25, 0.35, 1);
+    g.add(lbl);
+    g.position.set(p.x, 0, p.z);
+    g.rotation.y = THREE.MathUtils.degToRad(p.rotY || 0);
+    propsGroup.add(g);
+    propMeshes.push({ group: g, mesh, edges, lbl });
+
+    const chip = document.createElement('span');
+    chip.className = 'actor-chip'; chip.style.cursor = 'pointer';
+    chip.innerHTML = `<span class="actor-dot" style="background:${p.color || '#64748b'};border-radius:2px;"></span>${p.name}`;
+    chip.addEventListener('click', () => selectProp(idx));
+    listEl.appendChild(chip);
+  });
+}
+
+function getZoneName(x, z) {
+  const col = x < -2 ? 'R' : (x > 2 ? 'L' : 'C');
+  const row = z < -6 ? 'US' : (z < -3 ? 'CS' : 'DS');
+  return row === 'CS' && col === 'C' ? 'CS' : `${row}${col}`;
+}
+
+function selectProp(idx) {
+  if (idx >= 0) { selectActor(null, false); selectLight(-1); }
+  selectedPropIdx = idx;
+  propMeshes.forEach((pm, i) => { pm.edges.visible = (i === idx); });
+  const boxEl = document.getElementById('prop-edit-box');
+  const p = BLOCKING_DATA.cues[currentCueIdx]?.props?.[idx];
+  if (idx < 0 || !p) { selectedPropIdx = -1; boxEl.style.display = 'none'; return; }
+  boxEl.style.display = 'block';
+  document.getElementById('prop-sel-name').textContent = p.name;
+  document.getElementById('prop-sel-coord').textContent = `位置：X=${p.x.toFixed(2)}m, Z=${p.z.toFixed(2)}m（${getZoneName(p.x, p.z)} 區）｜點擊地板可移動`;
+  document.getElementById('prop-name-input').value = p.name;
+  document.getElementById('prop-rot').value = p.rotY || 0;
+  document.getElementById('prop-rot-val').textContent = `${p.rotY || 0}°`;
+  document.getElementById('prop-w').value = p.w;
+  document.getElementById('prop-h').value = p.h;
+  document.getElementById('prop-d').value = p.d;
+}
+
+function selectActor(name, clearOthers = true) {
+  if (name && clearOthers) { selectProp(-1); selectLight(-1); }
+  selectedActorName = name;
+  Object.entries(actorMeshes).forEach(([n, obj]) => { obj.selRing.visible = (n === name); });
+  const boxEl = document.getElementById('edit-box');
+  if (!name) { boxEl.style.display = 'none'; return; }
+  const aData = BLOCKING_DATA.cues[currentCueIdx]?.actors?.find(a => a.name === name);
+  if (!aData) { boxEl.style.display = 'none'; return; }
+  boxEl.style.display = 'block';
+  document.getElementById('sel-name').textContent = name;
+  document.getElementById('sel-coord').textContent = `位置：X=${aData.x.toFixed(2)}m, Z=${aData.z.toFixed(2)}m（${getZoneName(aData.x, aData.z)} 區）｜點擊地板可移動`;
+  document.getElementById('sel-facing').value = aData.facing || 0;
+  document.getElementById('sel-facing-val').textContent = `${aData.facing || 0}°`;
+}
+
+renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (e.button !== 0 || Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+  ptr.x = (e.clientX / window.innerWidth) * 2 - 1;
+  ptr.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(ptr, camera);
+
+  const actorHits = raycaster.intersectObjects(actorsGroup.children, true);
+  const hitActor = actorHits.find(h => h.object.userData.actorName && actorMeshes[h.object.userData.actorName]?.group.visible);
+  if (hitActor) { selectActor(hitActor.object.userData.actorName); return; }
+
+  const propHits = raycaster.intersectObjects(propsGroup.children, true);
+  const hitProp = propHits.find(h => h.object.userData.propIdx !== undefined);
+  if (hitProp) { selectProp(hitProp.object.userData.propIdx); return; }
+
+  if (selectedActorName || selectedPropIdx >= 0 || selectedLightIdx >= 0) {
+    const floorHits = raycaster.intersectObjects(floorHitTargets, false);
+    if (floorHits.length > 0) {
+      const pt = floorHits[0].point;
+      const cue = BLOCKING_DATA.cues[currentCueIdx];
+      const nx = Math.round(pt.x * 100) / 100, nz = Math.round(pt.z * 100) / 100;
+      if (selectedActorName) {
+        const aData = cue.actors.find(a => a.name === selectedActorName);
+        if (aData) { aData.x = nx; aData.z = nz; actorMeshes[selectedActorName].targetPos.set(nx, 0, nz); selectActor(selectedActorName); }
+      } else if (selectedPropIdx >= 0 && cue.props?.[selectedPropIdx]) {
+        const p = cue.props[selectedPropIdx];
+        p.x = nx; p.z = nz; propMeshes[selectedPropIdx].group.position.set(nx, 0, nz); selectProp(selectedPropIdx);
+      } else if (selectedLightIdx >= 0 && cue.lighting?.spots?.[selectedLightIdx]) {
+        const s = cue.lighting.spots[selectedLightIdx];
+        s.x = nx; s.z = nz;
+        const o = spotObjects[selectedLightIdx];
+        o.spot.target.position.set(nx, 0, nz); o.ring.position.set(nx, 0.03, nz);
+        updateConeTransform(o.cone, o.spot.position, o.spot.target.position, s.angle || 26);
+        selectLight(selectedLightIdx);
+      }
+    }
+  }
+});
+
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { selectActor(null); selectProp(-1); selectLight(-1); } });
+document.getElementById('btn-deselect').addEventListener('click', () => selectActor(null));
+document.getElementById('btn-deselect-prop').addEventListener('click', () => selectProp(-1));
+
+document.getElementById('sel-facing').addEventListener('input', e => {
+  if (!selectedActorName) return;
+  const deg = parseInt(e.target.value, 10);
+  const aData = BLOCKING_DATA.cues[currentCueIdx].actors.find(a => a.name === selectedActorName);
+  if (aData) { aData.facing = deg; actorMeshes[selectedActorName].targetRotY = THREE.MathUtils.degToRad(deg); document.getElementById('sel-facing-val').textContent = `${deg}°`; }
+});
+document.querySelectorAll('[data-face]').forEach(btn => btn.addEventListener('click', () => {
+  if (!selectedActorName) return;
+  const deg = parseInt(btn.dataset.face, 10);
+  const aData = BLOCKING_DATA.cues[currentCueIdx].actors.find(a => a.name === selectedActorName);
+  if (aData) { aData.facing = deg; actorMeshes[selectedActorName].targetRotY = THREE.MathUtils.degToRad(deg); document.getElementById('sel-facing').value = deg; document.getElementById('sel-facing-val').textContent = `${deg}°`; }
+}));
+document.querySelectorAll('[data-pose]').forEach(btn => btn.addEventListener('click', () => {
+  if (!selectedActorName) return;
+  const pose = btn.dataset.pose;
+  const aData = BLOCKING_DATA.cues[currentCueIdx].actors.find(a => a.name === selectedActorName);
+  if (aData) { aData.pose = pose; applyPose(actorMeshes[selectedActorName], pose); }
+}));
+
+document.getElementById('btn-add-prop').addEventListener('click', () => {
+  const tpl = PROP_TEMPLATES[document.getElementById('prop-preset').value];
+  const cue = BLOCKING_DATA.cues[currentCueIdx];
+  if (!cue.props) cue.props = [];
+  cue.props.push({ name: tpl.name, x: 0, z: -3.5, w: tpl.w, h: tpl.h, d: tpl.d, color: tpl.color, rotY: 0 });
+  const newIdx = cue.props.length - 1;
+  renderCueProps(); selectProp(newIdx);
+});
+document.getElementById('btn-auto-props').addEventListener('click', () => {
+  const cue = BLOCKING_DATA.cues[currentCueIdx];
+  cue.props = autoLayoutPropsForScene(cue.scene);
+  selectedPropIdx = -1; renderCueProps(); selectProp(-1);
+});
+document.getElementById('btn-del-prop').addEventListener('click', () => {
+  if (selectedPropIdx < 0) return;
+  BLOCKING_DATA.cues[currentCueIdx].props.splice(selectedPropIdx, 1);
+  selectedPropIdx = -1; renderCueProps(); selectProp(-1);
+});
+document.getElementById('prop-name-input').addEventListener('input', e => {
+  if (selectedPropIdx < 0) return;
+  const p = BLOCKING_DATA.cues[currentCueIdx].props[selectedPropIdx];
+  p.name = e.target.value || '陳設';
+  document.getElementById('prop-sel-name').textContent = p.name;
+  renderCueProps();
+});
+document.getElementById('prop-rot').addEventListener('input', e => {
+  if (selectedPropIdx < 0) return;
+  const deg = parseInt(e.target.value, 10);
+  BLOCKING_DATA.cues[currentCueIdx].props[selectedPropIdx].rotY = deg;
+  propMeshes[selectedPropIdx].group.rotation.y = THREE.MathUtils.degToRad(deg);
+  document.getElementById('prop-rot-val').textContent = `${deg}°`;
+});
+['prop-w', 'prop-h', 'prop-d'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+  if (selectedPropIdx < 0) return;
+  const p = BLOCKING_DATA.cues[currentCueIdx].props[selectedPropIdx];
+  p.w = Math.max(0.2, parseFloat(document.getElementById('prop-w').value) || p.w);
+  p.h = Math.max(0.1, parseFloat(document.getElementById('prop-h').value) || p.h);
+  p.d = Math.max(0.1, parseFloat(document.getElementById('prop-d').value) || p.d);
+  const keepIdx = selectedPropIdx; renderCueProps(); selectProp(keepIdx);
+}));
+
+// CYC Background Projection
+const cycTexCache = {}, texLoader = new THREE.TextureLoader();
+function applyCycBackground(cue) {
+  const statusEl = document.getElementById('bg-status');
+  if (cue.bgImage) {
+    if (cycTexCache[cue.bgImage]) {
+      matCYC.map = cycTexCache[cue.bgImage]; matCYC.color.set('#ffffff'); matCYC.needsUpdate = true;
+    } else {
+      texLoader.load(cue.bgImage, tex => {
+        tex.colorSpace = THREE.SRGBColorSpace; cycTexCache[cue.bgImage] = tex;
+        if (BLOCKING_DATA.cues[currentCueIdx] === cue) { matCYC.map = tex; matCYC.color.set('#ffffff'); matCYC.needsUpdate = true; }
+      });
+    }
+    if (statusEl) statusEl.textContent = `目前：已套用自訂背景影像${cue.bgName ? '（' + cue.bgName + '）' : ''}`;
+  } else {
+    matCYC.map = null; matCYC.color.set(cue.cycColor || '#1e3a5f'); matCYC.needsUpdate = true;
+    if (statusEl) statusEl.textContent = '目前：純色天幕（可拖放圖片至此）';
+  }
+}
+
+function loadBgImageFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1280, scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const cue = BLOCKING_DATA.cues[currentCueIdx];
+      cue.bgImage = dataUrl; cue.bgName = file.name;
+      delete cycTexCache[dataUrl]; applyCycBackground(cue);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+const bgFileInput = document.getElementById('bg-file-input');
+document.getElementById('btn-import-bg').addEventListener('click', () => bgFileInput.click());
+bgFileInput.addEventListener('change', e => { if (e.target.files?.[0]) loadBgImageFile(e.target.files[0]); bgFileInput.value = ''; });
+document.getElementById('btn-clear-bg').addEventListener('click', () => {
+  const cue = BLOCKING_DATA.cues[currentCueIdx];
+  delete cue.bgImage; delete cue.bgName; applyCycBackground(cue);
+});
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files?.[0]) loadBgImageFile(e.dataTransfer.files[0]); });
+
+document.getElementById('btn-export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(BLOCKING_DATA, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'blocking.json'; a.click(); URL.revokeObjectURL(a.href);
+});
+
+// ==========================================
+// WIZARD 1: Script Importer & Auto-Blocking
+// ==========================================
+const scriptModal = document.getElementById('script-wizard-modal');
+document.getElementById('btn-open-script-wizard').addEventListener('click', () => scriptModal.classList.add('open'));
+document.getElementById('btn-close-script-wizard').addEventListener('click', () => scriptModal.classList.remove('open'));
+
+const SAMPLE_SCRIPT = `第1場｜大武山下・殭屍牧場
+曲：《大武山上的春雪》
+春雪站在舞台中心偏左詠嘆，柵欄後方有兩隻殭屍跪伏。
+Luigi從左側氣閘門進場，驚訝看向春雪。
+臻臻從左側進場，走到上舞台柵欄前威嚇殭屍。
+
+第2場｜星閃集團招待所
+曲：《永生交易》
+景片切換為招待所，中央擺放長桌與沙發。
+盧教授與李老師坐在長桌旁舉杯對飲，谷力雄站在右側旁觀。
+
+第3場｜大武山飄雪・終局對決
+曲：《春雪 Zombie》
+黑燈氣氛，追蹤燈鎖定春雪。
+春雪牽著Luigi站在舞台中心，谷力雄倒臥在右側地面。`;
+
+document.getElementById('btn-load-sample-script').addEventListener('click', () => {
+  document.getElementById('script-proj-name').value = '2027 春雪（範例）';
+  document.getElementById('script-textarea').value = SAMPLE_SCRIPT;
+});
+
+const scriptFileIn = document.getElementById('script-file-input');
+document.getElementById('btn-upload-script').addEventListener('click', () => scriptFileIn.click());
+scriptFileIn.addEventListener('change', e => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  document.getElementById('script-proj-name').value = f.name.replace(/\.[^.]+$/, '');
+  const r = new FileReader();
+  r.onload = ev => { document.getElementById('script-textarea').value = ev.target.result; };
+  r.readAsText(f, 'utf-8');
+});
+
+const PALETTE = ['#e11d48', '#2563eb', '#7c3aed', '#ec4899', '#ea580c', '#10b981', '#eab308', '#06b6d4', '#84cc16', '#f97316'];
+
+function parseScriptToBlocking(rawText, projName) {
+  const trimmed = rawText.trim();
+  if (trimmed.startsWith('{')) {
+    const parsedJson = JSON.parse(trimmed);
+    if (parsedJson.cues && Array.isArray(parsedJson.cues)) return parsedJson;
+  }
+
+  const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const characters = {};
+  let colorIdx = 0;
+  const ensureChar = (name) => {
+    if (!characters[name]) {
+      characters[name] = { color: PALETTE[colorIdx % PALETTE.length], height: 1.68 };
+      colorIdx++;
+    }
+  };
+
+  // Pre-scan character names from "Name：..." or "Name:"
+  const knownNames = new Set();
+  lines.forEach(l => {
+    const m = l.match(/^([\u4e00-\u9fa5A-Za-z0-9]{1,6})[：:]/);
+    if (m && !['景', '曲', '人', '時間', '地點', '備註', '字幕'].includes(m[1])) {
+      knownNames.add(m[1]);
+    }
+  });
+  // Also match common theater cues in prose if no dialogue colons
+  if (knownNames.size === 0) {
+    ['春雪', 'Luigi', '盧教授', '李老師', '谷力雄', '臻臻', '星星', '月月', '主角A', '主角B'].forEach(n => {
+      if (trimmed.includes(n)) knownNames.add(n);
+    });
+  }
+  if (knownNames.size === 0) { knownNames.add('演員A'); knownNames.add('演員B'); }
+
+  const cues = [];
+  let curScene = '第1場', curSong = '對白', curLines = [];
+
+  const flushScene = (idx) => {
+    if (!curLines.length && idx === 0) return;
+    const body = curLines.join(' ');
+    const actors = [];
+    const present = [...knownNames].filter(n => body.includes(n));
+    const cast = present.length ? present : [...knownNames].slice(0, 2);
+
+    cast.forEach((name, i) => {
+      ensureChar(name);
+      // Extract sentence(s) mentioning this actor
+      const rel = curLines.filter(l => l.includes(name)).join(' ');
+      let x = -((cast.length - 1) * 1.1) + i * 2.2;
+      let z = -2.4 - (i % 2) * 0.8;
+      let facing = 0;
+      let pose = 'stand';
+
+      if (/左側|左台|SL/i.test(rel)) { x = 3.5; facing = -70; }
+      else if (/右側|右台|SR/i.test(rel)) { x = -3.5; facing = 70; }
+      if (/上舞台|後方|後面/.test(rel)) { z = -5.6; }
+      else if (/前舞台|前緣|台口/.test(rel)) { z = -1.0; }
+      else if (/中心|中央/.test(rel)) { x = 0 + (i % 2 === 0 ? -0.6 : 0.6); z = -2.6; }
+
+      if (/倒|躺|死/.test(rel)) pose = 'lie';
+      else if (/跪|蹲/.test(rel)) pose = 'kneel';
+      else if (/坐/.test(rel)) pose = 'sit';
+
+      actors.push({ name, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, facing, pose });
+    });
+
+    // Auto props from keywords
+    const props = [];
+    if (/柵欄|牧場/.test(body)) props.push({ name: '牧場柵欄', x: 0, z: -6.3, w: 8.4, h: 1.35, d: 0.2, color: '#52525b', rotY: 0 });
+    if (/長桌|桌/.test(body)) props.push({ name: '長桌', x: 0, z: -3.2, w: 2.4, h: 0.78, d: 1.0, color: '#78350f', rotY: 0 });
+    if (/沙發/.test(body)) props.push({ name: '沙發', x: -3.0, z: -2.6, w: 1.9, h: 0.75, d: 0.9, color: '#991b1b', rotY: 20 });
+    if (/床/.test(body)) props.push({ name: '單人床', x: 1.8, z: -3.5, w: 2.0, h: 0.55, d: 1.0, color: '#78716c', rotY: 0 });
+    if (/高台|平台/.test(body)) props.push({ name: '舞台平台', x: -3.6, z: -4.0, w: 2.2, h: 0.6, d: 1.4, color: '#475569', rotY: 0 });
+
+    let cycColor = '#1e3a5f';
+    if (/雪|夜|冷|古墓/.test(curScene + body)) cycColor = '#1e3a5f';
+    if (/對決|血|殺|戰|紅/.test(curScene + body)) cycColor = '#7f1d1d';
+    if (/招待所|早點|暖/.test(curScene + body)) cycColor = '#5c3a21';
+    if (/謝幕/.test(curScene)) cycColor = '#2563eb';
+
+    const isDark = /黑燈|暗|夜|雪|對決/.test(body);
+    const followActor = /追蹤燈/.test(body) && actors[0] ? actors[0].name : '';
+
+    cues.push({
+      id: `S${String(cues.length + 1).padStart(2, '0')}-C01`,
+      scene: curScene,
+      song: curSong,
+      cycColor,
+      curtains: { mainOpen: true, travelOpen: !/招待所|會議/.test(curScene) },
+      note: curLines.slice(0, 3).join(' ').slice(0, 140),
+      props,
+      actors,
+      lighting: {
+        ambient: isDark ? 0.2 : 0.75,
+        followActor,
+        spots: isDark && actors[0] ? [{ mount: 'Catwalk1', x: actors[0].x, z: actors[0].z, color: '#fff4e0', intensity: 200, angle: 26 }] : []
+      }
+    });
+    curLines = [];
+  };
+
+  lines.forEach(l => {
+    if (/^(第[一二三四五六七八九十\d]+[場幕]|序場|謝幕|Scene\s*\d+)/i.test(l) || l.startsWith('景：') || l.startsWith('景:')) {
+      if (curLines.length > 0) flushScene(cues.length);
+      curScene = l.replace(/^景[：:]\s*/, '');
+      curSong = '對白';
+    } else if (l.startsWith('曲：') || l.startsWith('曲:')) {
+      curSong = l.replace(/^曲[：:]\s*/, '');
+    } else {
+      curLines.push(l);
+    }
+  });
+  if (curLines.length > 0 || cues.length === 0) flushScene(cues.length);
+
+  return { project: projName || '新劇目', venue: currentVenue.name, characters, cues };
+}
+
+let pendingBlocking = null;
+document.getElementById('btn-parse-script').addEventListener('click', () => {
+  const txt = document.getElementById('script-textarea').value;
+  if (!txt.trim()) return;
+  try {
+    pendingBlocking = parseScriptToBlocking(txt, document.getElementById('script-proj-name').value);
+    const prev = document.getElementById('script-preview');
+    prev.style.display = 'block';
+    prev.innerHTML = `<b>解析成功！</b>共產生 <b>${pendingBlocking.cues.length}</b> 個 Cue、<b>${Object.keys(pendingBlocking.characters).length}</b> 位角色：<br>` +
+      pendingBlocking.cues.map(c => `• <b>${c.id}</b> ${c.scene}（角色：${c.actors.map(a => a.name).join('、')}；陳設：${c.props.length} 件）`).join('<br>');
+    document.getElementById('btn-apply-script').style.display = 'block';
+  } catch (err) {
+    alert('劇本解析失敗：' + err.message);
+  }
+});
+
+document.getElementById('btn-apply-script').addEventListener('click', () => {
+  if (!pendingBlocking) return;
+  BLOCKING_DATA = pendingBlocking;
+  clearAllActors();
+  rebuildSceneDropdown();
+  goToCue(0, true);
+  scriptModal.classList.remove('open');
+});
+
+// ==========================================
+// WIZARD 2: StageLight-style Venue Builder
+// ==========================================
+const venueModal = document.getElementById('venue-wizard-modal');
+document.getElementById('btn-open-venue-wizard').addEventListener('click', () => {
+  document.getElementById('v-name').value = currentVenue.name;
+  document.getElementById('v-type').value = currentVenue.type || 'proscenium';
+  document.getElementById('v-pw').value = currentVenue.prosceniumWidth;
+  document.getElementById('v-ph').value = currentVenue.prosceniumHeight;
+  document.getElementById('v-depth').value = currentVenue.stageDepth;
+  document.getElementById('v-tw').value = currentVenue.totalWidth;
+  document.getElementById('v-apron').value = currentVenue.apronDepth;
+  document.getElementById('v-grid').value = currentVenue.gridHeight;
+  venueModal.classList.add('open');
+});
+document.getElementById('btn-close-venue-wizard').addEventListener('click', () => venueModal.classList.remove('open'));
+
+document.querySelectorAll('[data-preset-venue]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const v = JSON.parse(JSON.stringify(BUILTIN_VENUES[btn.dataset.presetVenue]));
+    buildVenueGeometry(v);
+    goToCue(currentCueIdx, true);
+    venueModal.classList.remove('open');
+  });
+});
+
+document.getElementById('btn-build-venue').addEventListener('click', () => {
+  const sd = Math.max(4, parseFloat(document.getElementById('v-depth').value) || 9.6);
+  const battens = [];
+  for (let z = -0.5; z > -(sd - 0.5); z -= 1.5) battens.push(Math.round(z * 100) / 100);
+  const v = {
+    name: document.getElementById('v-name').value || '自訂場館',
+    type: document.getElementById('v-type').value,
+    prosceniumWidth: Math.max(4, parseFloat(document.getElementById('v-pw').value) || 11.9),
+    prosceniumHeight: Math.max(3, parseFloat(document.getElementById('v-ph').value) || 6.5),
+    stageDepth: sd,
+    totalWidth: Math.max(6, parseFloat(document.getElementById('v-tw').value) || 20),
+    apronDepth: Math.max(0, parseFloat(document.getElementById('v-apron').value) || 0),
+    stageHeight: 0.595,
+    gridHeight: Math.max(5, parseFloat(document.getElementById('v-grid').value) || 12),
+    auditoriumRows: 12,
+    columns: [],
+    battensZ: battens
+  };
+  buildVenueGeometry(v);
+  goToCue(currentCueIdx, true);
+  venueModal.classList.remove('open');
+});
+
+const venueFileIn = document.getElementById('venue-file-input');
+document.getElementById('btn-import-venue').addEventListener('click', () => venueFileIn.click());
+venueFileIn.addEventListener('change', e => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const v = JSON.parse(ev.target.result);
+      buildVenueGeometry(v);
+      goToCue(currentCueIdx, true);
+      venueModal.classList.remove('open');
+    } catch (err) { alert('場館 JSON 格式錯誤：' + err.message); }
+  };
+  r.readAsText(f, 'utf-8');
+});
+
+const dlJson = (obj, fname) => {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); URL.revokeObjectURL(a.href);
+};
+document.getElementById('btn-dl-venue-tpl').addEventListener('click', () => dlJson(BUILTIN_VENUES.pingtung_art_hall, 'venue_template.json'));
+document.getElementById('btn-export-venue').addEventListener('click', () => dlJson(currentVenue, `${currentVenue.name || 'venue'}.json`));
+
+// Init
+buildVenueGeometry(currentVenue);
+rebuildSceneDropdown();
+goToCue(0, true);
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  controls.update();
+  Object.values(actorMeshes).forEach(obj => {
+    if (!obj.group.visible) return;
+    obj.group.position.lerp(obj.targetPos, Math.min(1, dt * 6));
+    let diff = obj.targetRotY - obj.group.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    obj.group.rotation.y += diff * Math.min(1, dt * 7);
+  });
+  const fName = BLOCKING_DATA?.cues?.[currentCueIdx]?.lighting?.followActor;
+  const fActor = fName ? actorMeshes[fName] : null;
+  if (fActor && fActor.group.visible) {
+    followSpot.intensity = 280;
+    followSpot.target.position.set(fActor.group.position.x, 0.4, fActor.group.position.z);
+    followCone.visible = true;
+    updateConeTransform(followCone, followSpot.position, new THREE.Vector3(fActor.group.position.x, 0, fActor.group.position.z), 14);
+  } else {
+    followSpot.intensity = 0; followCone.visible = false;
+  }
+  if (autoPlay) {
+    playTimer += dt;
+    if (playTimer >= 4.0) { playTimer = 0; goToCue(currentCueIdx + 1); }
+  }
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
