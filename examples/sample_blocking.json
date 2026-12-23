@@ -1,0 +1,53 @@
+{
+  "project": "範例劇目（StageBlock Sample）",
+  "venue": "標準鏡框式舞台 (11.9m × 9.2m)",
+  "characters": {
+    "主角A": { "color": "#e11d48", "height": 1.65, "role": "女主角" },
+    "主角B": { "color": "#2563eb", "height": 1.75, "role": "男主角" }
+  },
+  "cues": [
+    {
+      "id": "S01-C01",
+      "scene": "第1場｜開場獨白",
+      "song": "序曲",
+      "cycColor": "#1e3a5f",
+      "curtains": { "mainOpen": true, "travelOpen": true },
+      "note": "主角A立於舞台中心偏左詠嘆，追蹤燈鎖定。",
+      "props": [
+        { "name": "長桌", "x": 2.2, "z": -3.5, "w": 1.8, "h": 0.78, "d": 0.9, "color": "#78350f", "rotY": 0 }
+      ],
+      "actors": [
+        { "name": "主角A", "x": -1.0, "z": -2.2, "facing": 15, "pose": "stand" }
+      ],
+      "lighting": {
+        "ambient": 0.2,
+        "followActor": "主角A",
+        "spots": [
+          { "mount": "Catwalk1", "x": 0, "z": -2.5, "color": "#93c5fd", "intensity": 180, "angle": 28 }
+        ]
+      }
+    },
+    {
+      "id": "S01-C02",
+      "scene": "第1場｜雙人對手戲",
+      "song": "對白",
+      "cycColor": "#1e3a5f",
+      "curtains": { "mainOpen": true, "travelOpen": true },
+      "note": "主角B自左側台進場與主角A面對面。",
+      "props": [
+        { "name": "長桌", "x": 2.2, "z": -3.5, "w": 1.8, "h": 0.78, "d": 0.9, "color": "#78350f", "rotY": 0 }
+      ],
+      "actors": [
+        { "name": "主角A", "x": -1.0, "z": -2.2, "facing": 75, "pose": "stand" },
+        { "name": "主角B", "x": 1.5, "z": -2.0, "facing": -80, "pose": "stand" }
+      ],
+      "lighting": {
+        "ambient": 0.65,
+        "followActor": "",
+        "spots": [
+          { "mount": "Catwalk1", "x": 0.2, "z": -2.1, "color": "#fff4e0", "intensity": 200, "angle": 32 }
+        ]
+      }
+    }
+  ]
+}
